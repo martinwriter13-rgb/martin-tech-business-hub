@@ -817,28 +817,25 @@ document.getElementById('contactForm').addEventListener('submit',async function(
   const status=document.getElementById('formStatus');
   const submit=this.querySelector('button[type="submit"]');
   const d=new FormData(this);
-  const payload={
-    name:d.get('name'),
-    email:d.get('email'),
-    topic:d.get('topic')||'General enquiry',
-    message:d.get('message')
-  };
+  const service=d.get('topic')||'General enquiry';
+  const payload={name:d.get('name'),email:d.get('email'),service,topic:'Martin Tech Hub website enquiry - '+service,message:d.get('message')};
   submit.disabled=true;
-  status.textContent='Submitting your enquiry…';
+  status.textContent='Saving your enquiry securely…';
   try{
-    await fetch('https://script.google.com/macros/s/AKfycbyvoF-6M_nJHv4X9JfoJptCxfTb_Ao4qrqcqg59a8zCDx2f6zMO2BZ2kGZNVN9LQu9p/exec',{
-      method:'POST',
-      mode:'no-cors',
-      headers:{'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify(payload)
-    });
-    status.textContent='Your enquiry request was submitted to the email service. Email delivery cannot be confirmed by this page. Please check your inbox shortly; if it does not arrive, contact Martin on WhatsApp.';
+    if(!window.supabase?.createClient)throw new Error('The enquiry database is unavailable. Please use WhatsApp or email.');
+    const db=window.supabase.createClient('https://zvepoycrqjzuptccdffv.supabase.co','sb_publishable_oqLCl-FRoz_u7Yw3IUANow_4SBJTXqT');
+    const {error}=await db.from('site_enquiries').insert({name:payload.name,email:payload.email,service:payload.service,topic:payload.topic,message:payload.message});
+    if(error)throw error;
+    let emailRequested=false;
+    try{
+      await fetch('https://script.google.com/macros/s/AKfycbyvoF-6M_nJHv4X9JfoJptCxfTb_Ao4qrqcqg59a8zCDx2f6zMO2BZ2kGZNVN9LQu9p/exec',{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)});
+      emailRequested=true;
+    }catch(mailError){console.warn('Email notification request failed:',mailError);}
+    status.textContent=emailRequested?'Thank you. Your enquiry is saved in the website admin inbox and an email notification has been requested. Please check martinwriter13@gmail.com; if no email arrives, the enquiry remains safely in the admin inbox.':'Your enquiry is saved in the website admin inbox, but the email notification could not be requested. Please check the admin inbox or contact Martin directly.';
     this.reset();
   }catch(error){
-    status.textContent='The enquiry could not be submitted. Please try again or send it directly through WhatsApp.';
-  }finally{
-    submit.disabled=false;
-  }
+    status.textContent='We could not save your enquiry. Please try again or contact Martin on WhatsApp/email. '+(error.message||'');
+  }finally{submit.disabled=false;}
 });
 document.getElementById('whatsappEnquiry').addEventListener('click',function(){const form=document.getElementById('contactForm');if(!form.reportValidity())return;const message='Hello Martin, I have an enquiry from Martin Tech & Business Hub.
 
